@@ -6,6 +6,19 @@ import {
 } from "recharts";
 import { Calendar, MessageSquare, Users, TrendingUp, Search, ListOrdered, Hash } from "lucide-react";
 
+// Add type definitions
+interface Message {
+  date: string;
+  sender: string;
+  text: string;
+  wordCount: number;
+}
+
+interface WordItem {
+  word: string;
+  count: number;
+}
+
 const STOP_WORDS = new Set([
   // Technical & WhatsApp Artifacts (From your list)
   "media", "omitted", "message", "https", "com", "www", "edited", "call", "group", "link",
@@ -52,7 +65,7 @@ const STOP_WORDS = new Set([
 ]);
 
 export default function ChatDashboard() {
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [dateRange, setDateRange] = useState({ start: "", end: "" });
   const [topWordsLimit, setTopWordsLimit] = useState(50);
@@ -67,7 +80,7 @@ export default function ChatDashboard() {
         // Regex matches: 15/04/2024, 8:34 pm - Ammar: Message
         const regex = /^(\d{1,2}\/\d{1,2}\/\d{2,4}),\s\d{1,2}:\d{2}\s(?:am|pm)\s-\s(.*?):\s(.*)$/i;
         
-        const parsed: any[] = [];
+        const parsed: Message[] = [];
         let currentSender = "";
         let currentDate = "";
 
@@ -106,10 +119,10 @@ export default function ChatDashboard() {
   }, [messages, searchTerm, dateRange]);
 
   const analytics = useMemo(() => {
-    const userStats: any = {};
-    const dateMap: any = {};
-    const globalWordMap: any = {};
-    const individualWordMaps: any = {};
+    const userStats: Record<string, { count: number; words: number }> = {};
+    const dateMap: Record<string, number> = {};
+    const globalWordMap: Record<string, number> = {};
+    const individualWordMaps: Record<string, Record<string, number>> = {};
     let totalWords = 0;
 
     filteredData.forEach((m) => {
@@ -155,7 +168,7 @@ export default function ChatDashboard() {
     });
 
     // Convert maps to arrays for the charts
-    const userChart = Object.entries(userStats).map(([name, data]: any) => ({ 
+    const userChart = Object.entries(userStats).map(([name, data]) => ({ 
       name, 
       count: data.count, 
       wordTotal: data.words 
@@ -163,9 +176,9 @@ export default function ChatDashboard() {
     
     const timelineChart = Object.keys(dateMap).map(k => ({ date: k, messages: dateMap[k] }));
     
-    const getTopWords = (map: any, limit: number) => 
+    const getTopWords = (map: Record<string, number>, limit: number): WordItem[] => 
       Object.entries(map)
-        .sort(([, a]: any, [, b]: any) => b - a)
+        .sort(([, a], [, b]) => b - a)
         .slice(0, limit)
         .map(([word, count]) => ({ word, count }));
 
@@ -289,7 +302,7 @@ export default function ChatDashboard() {
           
           {/* Grid Layout for Top Words */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-            {analytics.globalTopWords.map((item, i) => (
+            {analytics.globalTopWords.map((item: WordItem, i: number) => (
               <div key={i} className="group relative bg-gradient-to-br from-slate-50 to-white border border-slate-200 rounded-xl p-3 hover:shadow-md hover:border-indigo-200 transition-all duration-200">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-700 font-medium text-sm truncate" title={item.word}>
@@ -303,7 +316,7 @@ export default function ChatDashboard() {
                   <div className="w-full bg-slate-100 rounded-full h-1">
                     <div 
                       className="bg-indigo-500 h-1 rounded-full transition-all duration-300"
-                      style={{ width: `${(item.count / analytics.globalTopWords[0]?.count) * 100}%` }}
+                      style={{ width: `${(item.count / (analytics.globalTopWords[0]?.count || 1)) * 100}%` }}
                     />
                   </div>
                 </div>
@@ -360,7 +373,7 @@ export default function ChatDashboard() {
                 <span className="text-sm font-bold text-indigo-700">{selectedUser}</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
-                {analytics.userTopWords.map((item, i) => (
+                {analytics.userTopWords.map((item: WordItem, i: number) => (
                   <div key={i} className="group relative bg-gradient-to-br from-slate-50 to-white border border-slate-200 rounded-xl p-3 hover:shadow-md hover:border-indigo-200 transition-all duration-200">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-700 font-medium text-sm truncate" title={item.word}>
@@ -374,7 +387,7 @@ export default function ChatDashboard() {
                       <div className="w-full bg-slate-100 rounded-full h-1">
                         <div 
                           className="bg-indigo-500 h-1 rounded-full transition-all duration-300"
-                          style={{ width: `${(item.count / analytics.userTopWords[0]?.count) * 100}%` }}
+                          style={{ width: `${(item.count / (analytics.userTopWords[0]?.count || 1)) * 100}%` }}
                         />
                       </div>
                     </div>
